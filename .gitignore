@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.app/
+.build-*/
+test/
+run/
+backups/
+separators/
+assets/DockSeparatorAppBin
+assets/SetFileIcon
+TASK_LOG.md
+FileTree.md

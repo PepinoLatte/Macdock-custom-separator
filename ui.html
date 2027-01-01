@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dock 分隔符工坊</title>
+<style>
+  :root {
+    --bg: #0c0d10;
+    --panel: rgba(28, 30, 37, 0.78);
+    --panel-2: rgba(255, 255, 255, 0.035);
+    --line: rgba(255, 255, 255, 0.085);
+    --text: #eef0f5;
+    --muted: #8f93a0;
+    --accent: #ff9f43;
+    --accent-2: #ff6a4d;
+    --danger: #ff6b6b;
+    --ok: #3ddc84;
+    --radius: 22px;
+    --shadow: 0 24px 70px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+  .bg-glow {
+    position: fixed;
+    border-radius: 999px;
+    filter: blur(110px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.55;
+  }
+  .bg-glow.g1 { width: 460px; height: 460px; left: -120px; top: -150px; background: #ff8a2a; opacity: 0.16; }
+  .bg-glow.g2 { width: 520px; height: 520px; right: -160px; bottom: -200px; background: #5865ff; opacity: 0.13; }
+
+  header.topbar {
+    position: relative;
+    z-index: 1;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 30px 28px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .brand-icon {
+    width: 44px; height: 44px; border-radius: 14px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(160deg, #2b2d35, #16171c);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+  .brand-icon span {
+    display: block; width: 4px; height: 26px; border-radius: 999px;
+    background: linear-gradient(180deg, #ffb23e, #ff5a45);
+    box-shadow: 0 0 12px rgba(255, 130, 60, 0.75);
+  }
+  h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: 0.2px; }
+  .brand p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+  .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .btn.stop-btn {
+    padding: 7px 12px;
+    font-size: 12px;
+    color: #cfd2dc;
+    background: rgba(255, 255, 255, 0.035);
+  }
+  .btn.stop-btn:not(:disabled):hover {
+    color: #ffd0d0;
+    background: rgba(255, 107, 107, 0.12);
+    border-color: rgba(255, 107, 107, 0.32);
+  }
+  body.service-stopped main { pointer-events: none; opacity: 0.5; filter: saturate(0.55); }
+  body.service-stopped #stopServiceBtn { display: none; }
+  .stopped-overlay {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 9, 12, 0.72);
+    backdrop-filter: blur(14px);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.22s;
+    padding: 20px;
+  }
+  .stopped-overlay.show { opacity: 1; pointer-events: auto; }
+  .stopped-card {
+    width: min(400px, 92vw);
+    padding: 26px 24px 22px;
+    border-radius: 20px;
+    background: linear-gradient(165deg, rgba(42, 44, 54, 0.96), rgba(20, 21, 26, 0.98));
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    text-align: center;
+  }
+  .stopped-card .stopped-icon {
+    width: 44px; height: 44px; margin: 0 auto 14px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 107, 107, 0.12);
+    border: 1px solid rgba(255, 107, 107, 0.3);
+  }
+  .stopped-card .stopped-icon span {
+    display: block; width: 12px; height: 12px; border-radius: 3px;
+    background: linear-gradient(160deg, #ff9a7a, #ff5a45);
+    box-shadow: 0 0 12px rgba(255, 100, 70, 0.6);
+  }
+  .stopped-card h2 { margin: 0 0 8px; font-size: 17px; font-weight: 620; }
+  .stopped-card p { margin: 0 0 8px; font-size: 13px; line-height: 1.65; color: #c7cad5; }
+  .stopped-card .stopped-sub { font-size: 12px; color: var(--muted); margin-bottom: 18px; }
+  .stopped-card .btn.primary { padding: 9px 20px; font-size: 12.5px; }
+
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 13px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid var(--line);
+    color: #c5c8d2; font-size: 12px; white-space: nowrap;
+    backdrop-filter: blur(14px);
+  }
+  .status-pill .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: #8a8f9c;
+    transition: background 0.25s, box-shadow 0.25s;
+  }
+  .status-pill[data-state="ok"] .dot { background: var(--ok); box-shadow: 0 0 9px rgba(61, 220, 132, 0.85); }
+  .status-pill[data-state="busy"] .dot { background: #ffc24d; box-shadow: 0 0 9px rgba(255, 194, 77, 0.85); }
+  .status-pill[data-state="err"] .dot { background: var(--danger); box-shadow: 0 0 9px rgba(255, 107, 107, 0.85); }
+
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 20px 28px 42px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .panel {
+    background: linear-gradient(165deg, rgba(40, 42, 51, 0.82), rgba(20, 21, 26, 0.9));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(26px);
+  }
+  .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 16px; }
+  .panel-head h2 { margin: 0; font-size: 16px; font-weight: 620; letter-spacing: 0.2px; }
+  .panel-head .sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+
+  /* preview */
+  .stage {
+    position: relative;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background:
+      radial-gradient(120% 100% at 50% 0%, rgba(80, 96, 150, 0.22), transparent 55%),
+      radial-gradient(100% 90% at 50% 110%, rgba(255, 140, 60, 0.12), transparent 60%),
+      #101116;
+    padding: 30px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+  }
+  .stage::before {
+    content: "";
+    position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,0.055) 1px, transparent 1px);
+    background-size: 18px 18px;
+    opacity: 0.4;
+    pointer-events: none;
+  }
+  .dock-mock {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 9px;
+    padding: 11px 16px 10px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(63, 65, 74, 0.78), rgba(38, 40, 47, 0.86));
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 18px 34px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.13);
+    backdrop-filter: blur(18px);
+    transform-origin: center center;
+    will-change: transform;
+  }
+  .mock-app {
+    position: relative;
+    flex: 0 0 auto;
+    width: 56px; height: 56px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 21px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 5px 12px rgba(0, 0, 0, 0.32);
+  }
+  .mock-app i { font-style: normal; line-height: 1; text-shadow: 0 1px 4px rgba(0,0,0,0.35); }
+  .mock-app.a { background: linear-gradient(145deg, #5fb8ff, #2c63e8); }
+  .mock-app.b { background: linear-gradient(145deg, #b18cff, #6a46d8); }
+  .mock-app.c { background: linear-gradient(145deg, #ffc061, #ef6d2f); }
+  .mock-app.d { background: linear-gradient(145deg, #58e0c2, #169a8e); }
+  .mock-app.e { background: linear-gradient(145deg, #ff9bc2, #df4f88); }
+  .mock-app::after {
+    content: "";
+    position: absolute;
+    left: 50%; bottom: -7px;
+    width: 4px; height: 4px; margin-left: -2px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.55);
+  }
+  .mock-app.a::after, .mock-app.d::after { opacity: 0; }
+  img.preview-line {
+    width: 56px; height: 56px;
+    flex: 0 0 auto;
+    display: block;
+    object-fit: contain;
+    transition: opacity 0.25s;
+  }
+  .stage-caption { margin-top: 15px; font-size: 11.5px; color: var(--muted); letter-spacing: 0.2px; position: relative; z-index: 1; }
+
+  .editor { margin-top: 20px; min-height: 120px; }
+  .editor-top { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 18px; }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .editor-top .preset-row { flex: 1; min-width: 0; margin-bottom: 0; }
+  .btn.mini { padding: 6px 10px; font-size: 11.5px; white-space: nowrap; flex: 0 0 auto; border-radius: 10px; }
+  .preset {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    background: rgba(255, 255, 255, 0.035);
+    color: #d5d8e2;
+    font: inherit; font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.18s, background 0.18s, transform 0.12s;
+  }
+  .preset:hover { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.18); }
+  .preset:active { transform: scale(0.97); }
+  .preset.active { border-color: rgba(255, 159, 67, 0.65); background: rgba(255, 159, 67, 0.11); color: #ffe4c6; }
+  .preset-swatch {
+    width: 4px; height: 16px; border-radius: 99px;
+    box-shadow: 0 0 8px rgba(255, 160, 80, 0.35);
+    flex: 0 0 auto;
+  }
+  .control-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px 20px;
+  }
+  .control label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 7px; }
+  .control-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+  .control-head label { margin: 0; }
+  .control-head output { font-size: 12px; color: #cfd3df; font-variant-numeric: tabular-nums; }
+  .color-wrap { display: flex; align-items: center; gap: 8px; }
+  input[type="color"] {
+    -webkit-appearance: none; appearance: none;
+    width: 36px; height: 30px; padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9px;
+    background: transparent;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type="color"]::-webkit-color-swatch { border: none; border-radius: 8px; }
+  input[type="text"] {
+    flex: 1; min-width: 0;
+    height: 30px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.25);
+    color: #e9ebf2;
+    padding: 0 9px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type="text"]:focus { border-color: rgba(255, 159, 67, 0.6); }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    display: block;
+    width: 100%;
+    height: 4px;
+    margin: 8px 0 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) var(--p, 50%), rgba(255, 255, 255, 0.14) var(--p, 50%));
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    background: #f8f9fb;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.55);
+    cursor: grab;
+    transition: transform 0.12s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.12); }
+  .editor-hint {
+    margin: 14px 0 0;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .editor-empty {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 130px;
+    border-radius: 14px;
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    color: var(--muted);
+    font-size: 12.5px;
+    text-align: center;
+    padding: 16px;
+    line-height: 1.7;
+  }
+
+  /* layout panel */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 13px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border-radius: 11px;
+    padding: 9px 14px;
+    font: inherit; font-size: 12.5px; font-weight: 520;
+    color: #e2e5ee;
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.095);
+    cursor: pointer;
+    transition: background 0.16s, border-color 0.16s, transform 0.12s, opacity 0.16s;
+    user-select: none;
+  }
+  .btn:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.17); }
+  .btn:active { transform: scale(0.975); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+  .btn.danger:not(:disabled) { color: #ffb3b3; }
+  .btn.danger:not(:disabled):hover { background: rgba(255, 107, 107, 0.12); border-color: rgba(255, 107, 107, 0.35); }
+  .btn.primary {
+    background: linear-gradient(135deg, #ffae3c, #ff6047);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #1c1209;
+    font-weight: 650;
+    padding: 11px 22px;
+    font-size: 13px;
+    box-shadow: 0 8px 24px rgba(255, 120, 50, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+  .btn.primary:hover { filter: brightness(1.06); background: linear-gradient(135deg, #ffb64a, #ff6a50); }
+  .btn.primary:disabled { opacity: 0.55; filter: saturate(0.6); }
+
+  .item-list {
+    display: flex; flex-direction: column; gap: 3px;
+    max-height: 478px;
+    overflow-y: auto;
+    padding: 4px 4px 4px 0;
+    margin-right: -4px;
+  }
+  .item-list::-webkit-scrollbar { width: 7px; }
+  .item-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 99px; }
+  .item-list::-webkit-scrollbar-track { background: transparent; }
+
+  .item-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 11px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.024);
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s;
+    user-select: none;
+  }
+  .item-row:hover { background: rgba(255, 255, 255, 0.055); }
+  .item-row.selected {
+    background: rgba(255, 150, 62, 0.11);
+    border-color: rgba(255, 159, 67, 0.55);
+  }
+  .item-row.dragging { opacity: 0.35; }
+  .item-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+  .item-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+  .drag-handle {
+    color: rgba(255, 255, 255, 0.24);
+    font-size: 13px;
+    cursor: grab;
+    flex: 0 0 auto;
+    line-height: 1;
+  }
+  .app-thumb {
+    width: 28px; height: 28px; border-radius: 8px;
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    color: rgba(255, 255, 255, 0.9);
+    background: linear-gradient(145deg, var(--h1), var(--h2));
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  .sep-thumb {
+    width: 28px; height: 28px; border-radius: 8px;
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+  }
+  .sep-thumb span { display: block; border-radius: 99px; }
+  .item-label {
+    flex: 1; min-width: 0;
+    font-size: 13px;
+    color: #e3e6ef;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .item-row.selected .item-label { color: #ffe9d2; }
+  .item-kind {
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, 0.3);
+    letter-spacing: 0.3px;
+    flex: 0 0 auto;
+  }
+  .item-row.selected .item-kind { color: rgba(255, 196, 138, 0.75); }
+
+  .apply-row {
+    display: flex; align-items: center; gap: 13px; flex-wrap: wrap;
+    margin-top: 16px; padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.065);
+  }
+  .apply-note { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+  .toast {
+    position: fixed;
+    left: 50%; bottom: 28px;
+    transform: translate(-50%, 16px);
+    padding: 10px 18px;
+    border-radius: 12px;
+    background: rgba(32, 34, 41, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    color: #eef0f5;
+    font-size: 12.5px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s, transform 0.22s;
+    z-index: 10;
+    max-width: min(86vw, 560px);
+    text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.error { border-color: rgba(255, 107, 107, 0.5); color: #ffd3d3; }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; padding: 18px 18px 34px; }
+    header.topbar { padding: 22px 18px 4px; }
+    .item-list { max-height: 360px; }
+  }
+  @media (max-width: 560px) {
+    .control-grid { grid-template-columns: 1fr; }
+    .mock-app { width: 48px; height: 48px; border-radius: 12px; font-size: 18px; }
+    img.preview-line { width: 48px; height: 48px; }
+    .dock-mock { gap: 7px; padding: 10px 12px; }
+    h1 { font-size: 19px; }
+    .brand p { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow g1"></div>
+<div class="bg-glow g2"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-icon"><span></span></div>
+    <div>
+      <h1>Dock 分隔符工坊</h1>
+      <p>把 Dock 分隔线调成你喜欢的样子</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <div class="status-pill" id="statusPill" data-state="busy">
+      <span class="dot"></span><span id="statusText">正在连接</span>
+    </div>
+    <button class="btn stop-btn" id="stopServiceBtn" type="button" title="只停止后台服务与 8765 端口，Dock 分隔线会继续显示">停止服务</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel preview-panel">
+    <div class="panel-head">
+      <div>
+        <h2>外观</h2>
+        <p class="sub">实时预览 · 在右侧选中一个分隔符后调整</p>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="dock-mock">
+        <div class="mock-app a"><i>✦</i></div>
+        <div class="mock-app b"><i>◎</i></div>
+        <div class="mock-app c"><i>▲</i></div>
+        <img id="previewLine" class="preview-line" alt="分隔符预览">
+        <div class="mock-app d"><i>●</i></div>
+        <div class="mock-app e"><i>◆</i></div>
+      </div>
+      <div class="stage-caption">模拟 Dock 背景 · 按 54pt 图标等比预览</div>
+    </div>
+
+    <div class="editor" id="editor">
+      <div id="editorBody">
+        <div class="editor-top">
+          <div class="preset-row" id="presetRow"></div>
+          <button class="btn mini" id="syncAllBtn" type="button" disabled title="把当前选中分隔符的样式套用到所有分隔符">⇄ 套用到全部</button>
+        </div>
+        <div class="control-grid">
+          <div class="control">
+            <label for="topColor">顶部颜色</label>
+            <div class="color-wrap">
+              <input type="color" id="topColor" value="#FFAE3C">
+              <input type="text" id="topHex" value="#FFAE3C" maxlength="7" spellcheck="false" autocomplete="off">
+            </div>
+          </div>
+          <div class="control">
+            <label for="bottomColor">底部颜色</label>
+            <div class="color-wrap">
+              <input type="color" id="bottomColor" value="#FF5A45">
+              <input type="text" id="bottomHex" value="#FF5A45" maxlength="7" spellcheck="false" autocomplete="off">
+            </div>
+          </div>
+          <div class="control">
+            <div class="control-head"><label for="widthRange">线宽</label><output id="widthVal">3.2 pt</output></div>
+            <input type="range" id="widthRange" min="0.8" max="8" step="0.1" value="3.2">
+          </div>
+          <div class="control">
+            <div class="control-head"><label for="heightRange">高度</label><output id="heightVal">72%</output></div>
+            <input type="range" id="heightRange" min="25" max="100" step="1" value="72">
+          </div>
+          <div class="control">
+            <div class="control-head"><label for="radiusRange">圆角</label><output id="radiusVal">100%</output></div>
+            <input type="range" id="radiusRange" min="0" max="100" step="1" value="100">
+          </div>
+          <div class="control">
+            <div class="control-head"><label for="glowRange">光晕</label><output id="glowVal">2.4 pt</output></div>
+            <input type="range" id="glowRange" min="0" max="12" step="0.2" value="2.4">
+          </div>
+          <div class="control">
+            <div class="control-head"><label for="opacityRange">不透明度</label><output id="opacityVal">100%</output></div>
+            <input type="range" id="opacityRange" min="10" max="100" step="1" value="100">
+          </div>
+          <div class="control">
+            <div class="control-head"><label for="spacingRange" title="在分隔线两侧额外增加的留白，单位为图标宽度">间距</label><output id="spacingVal">默认</output></div>
+            <input type="range" id="spacingRange" min="0" max="2" step="0.5" value="0">
+          </div>
+        </div>
+        <p class="editor-hint">间距会在分隔线左右各插入原生空白占位：0.5 格 ≈ 半个图标宽，最多 2 格/侧；在 Dock 里拖动分隔符后点「应用」会把占位重新贴回线两侧。</p>
+      </div>
+      <div class="editor-empty" id="editorEmpty" hidden>
+        在右侧列表里选中一条分隔符，<br>或者点「＋ 添加分隔符」开始定制。
+      </div>
+    </div>
+  </section>
+
+  <section class="panel layout-panel">
+    <div class="panel-head">
+      <div>
+        <h2>Dock 布局</h2>
+        <p class="sub">拖动条目排序；在 Dock 里拖动分隔符后切回本页会自动同步</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn" id="addBtn" type="button" title="使用当前默认样式新建一条分隔符">＋ 新建分隔符</button>
+      <button class="btn" id="duplicateBtn" type="button" disabled title="复制选中分隔符的样式，插入到它后面">⧉ 复制选中</button>
+      <button class="btn danger" id="deleteBtn" type="button" disabled>删除选中的分隔符</button>
+    </div>
+
+    <div class="item-list" id="itemList"></div>
+
+    <div class="apply-row">
+      <button class="btn primary" id="applyBtn" type="button">应用到 Dock</button>
+      <span class="apply-note" id="applyNote">应用时会自动备份并重启 Dock</span>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<div class="stopped-overlay" id="stoppedOverlay">
+  <div class="stopped-card">
+    <div class="stopped-icon"><span></span></div>
+    <h2>工坊服务已停止</h2>
+    <p>8765 端口已关闭。Dock 里的分隔线不受影响，仍会正常显示。</p>
+    <p class="stopped-sub">重新启动：双击「Dock分隔符工坊.app」即可。</p>
+    <button class="btn primary" id="stoppedOkBtn" type="button">知道了</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var appState = {
+    items: [],
+    presets: [],
+    default_style: { top: "#FFAE3C", bottom: "#FF5A45", width: 3.2, height: 0.72, radius: 1, glow: 2.4, opacity: 1, spacing: 0 }
+  };
+  var items = [];
+  var selectedUid = null;
+  var dragIndex = null;
+  var previewSeq = 0;
+  var previewTimer = null;
+  var toastTimer = null;
+  var applying = false;
+  var dirty = false;
+  var refreshing = false;
+
+  function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function hashHue(str) {
+    var h = 0;
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    return h % 360;
+  }
+
+  function hexOk(v) { return /^#[0-9a-fA-F]{6}$/.test(String(v || "").trim()); }
+
+  function normStyle(raw) {
+    raw = raw || {};
+    var d = appState.default_style || {};
+    function hex(v, fb) { return hexOk(v) ? String(v).trim().toUpperCase() : String(fb || "#FFFFFF").toUpperCase(); }
+    function num(v, lo, hi, fb) {
+      var x = parseFloat(v);
+      if (!isFinite(x)) x = fb;
+      return Math.round(Math.max(lo, Math.min(hi, x)) * 10000) / 10000;
+    }
+    function half(v, lo, hi, fb) {
+      var x = parseFloat(v);
+      if (!isFinite(x)) x = fb;
+      x = Math.max(lo, Math.min(hi, x));
+      return Math.round(x * 2) / 2;
+    }
+    return {
+      top: hex(raw.top, d.top),
+      bottom: hex(raw.bottom, d.bottom),
+      width: num(raw.width, 0.8, 8, d.width),
+      height: num(raw.height, 0.25, 1, d.height),
+      radius: num(raw.radius, 0, 1, d.radius),
+      glow: num(raw.glow, 0, 12, d.glow),
+      opacity: num(raw.opacity, 0.1, 1, d.opacity),
+      spacing: half(raw.spacing, 0, 2, d.spacing === undefined ? 0 : d.spacing)
+    };
+  }
+
+  function stylesEqual(a, b) {
+    if (!a || !b) return false;
+    if (String(a.top).toUpperCase() !== String(b.top).toUpperCase()) return false;
+    if (String(a.bottom).toUpperCase() !== String(b.bottom).toUpperCase()) return false;
+    var keys = ["width", "height", "radius", "glow", "opacity"];
+    for (var i = 0; i < keys.length; i++) {
+      if (Math.abs(Number(a[keys[i]]) - Number(b[keys[i]])) > 0.001) return false;
+    }
+    return true;
+  }
+
+  function selectedIndex() {
+    for (var i = 0; i < items.length; i++) if (items[i].uid === selectedUid) return i;
+    return -1;
+  }
+  function selectedItem() {
+    var i = selectedIndex();
+    return i >= 0 ? items[i] : null;
+  }
+  function isSepSelected() {
+    var it = selectedItem();
+    return !!(it && it.kind === "separator");
+  }
+
+  function setStatus(state, text) {
+    $("statusPill").setAttribute("data-state", state);
+    $("statusText").textContent = text;
+  }
+
+  function toast(msg, isError) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.classList.toggle("error", !!isError);
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3200);
+  }
+
+  function setDirty(v) {
+    dirty = !!v;
+    if (dirty) $("applyNote").textContent = "有未应用的修改 · 点击「应用到 Dock」生效";
+  }
+
+  function spacingLabel(v) {
+    v = Math.round((Number(v) || 0) * 2) / 2;
+    return v <= 0 ? "默认" : "+" + v + " 格";
+  }
+
+  function updateRangeFill(el) {
+    var min = parseFloat(el.min), max = parseFloat(el.max), val = parseFloat(el.value);
+    var p = max > min ? ((val - min) / (max - min)) * 100 : 50;
+    el.style.setProperty("--p", p.toFixed(2) + "%");
+  }
+
+  function renderPresets() {
+    var row = $("presetRow");
+    row.innerHTML = "";
+    (appState.presets || []).forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "preset";
+      b.innerHTML = '<span class="preset-swatch" style="background:linear-gradient(180deg,' +
+        escapeHtml(p.style.top) + "," + escapeHtml(p.style.bottom) + ')"></span><span>' +
+        escapeHtml(p.name) + "</span>";
+      b.addEventListener("click", function () { applyPreset(p.style); });
+      row.appendChild(b);
+    });
+  }
+
+  function updateActivePreset() {
+    var it = selectedItem();
+    var buttons = $("presetRow").querySelectorAll(".preset");
+    for (var i = 0; i < buttons.length; i++) {
+      var p = appState.presets[i];
+      var active = !!(it && it.kind === "separator" && p && stylesEqual(it.style, p.style));
+      buttons[i].classList.toggle("active", active);
+    }
+  }
+
+  function applyPreset(style) {
+    var it = selectedItem();
+    if (!it || it.kind !== "separator") return;
+    var next = clone(style);
+    next.spacing = it.style.spacing === undefined ? 0 : it.style.spacing;
+    it.style = normStyle(next);
+    setDirty(true);
+    syncEditor();
+    renderList();
+    updateActivePreset();
+    schedulePreview();
+  }
+
+  function sepThumbHtml(st) {
+    var w = Math.max(2, Math.min(6, (st.width / 54) * 30)).toFixed(1);
+    var h = Math.max(30, Math.min(100, Math.round(st.height * 100)));
+    return '<span class="sep-thumb"><span style="background:linear-gradient(180deg,' +
+      st.top + "," + st.bottom + ");width:" + w + "px;height:" + h + "%;opacity:" + st.opacity +
+      ";box-shadow:0 0 " + Math.max(1, Math.round(st.glow * 1.2)) + "px " + st.bottom + '88"></span></span>';
+  }
+
+  function updateRowThumb(it) {
+    if (!it || it.kind !== "separator") return;
+    var rows = $("itemList").querySelectorAll(".item-row");
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].dataset.uid !== it.uid) continue;
+      var bar = rows[i].querySelector(".sep-thumb span");
+      if (!bar) return;
+      var st = it.style;
+      bar.style.background = "linear-gradient(180deg," + st.top + "," + st.bottom + ")";
+      bar.style.width = Math.max(2, Math.min(6, (st.width / 54) * 30)).toFixed(1) + "px";
+      bar.style.height = Math.max(30, Math.min(100, Math.round(st.height * 100))) + "%";
+      bar.style.opacity = String(st.opacity);
+      bar.style.boxShadow = "0 0 " + Math.max(1, Math.round(st.glow * 1.2)) + "px " + st.bottom + "88";
+      return;
+    }
+  }
+
+  function renderList() {
+    var list = $("itemList");
+    list.innerHTML = "";
+    items.forEach(function (it, idx) {
+      var row = document.createElement("div");
+      row.className = "item-row" + (it.uid === selectedUid ? " selected" : "");
+      row.draggable = true;
+      row.dataset.index = String(idx);
+      row.dataset.uid = it.uid;
+
+      var iconHtml, label, kindText;
+      if (it.kind === "separator") {
+        iconHtml = sepThumbHtml(it.style);
+        label = "分隔符";
+        kindText = "分隔线";
+      } else if (it.kind === "app") {
+        var hue = hashHue(it.label || "app");
+        var ch = String(it.label || "A").trim().charAt(0).toUpperCase() || "A";
+        iconHtml = '<span class="app-thumb" style="--h1:hsl(' + hue + ' 62% 58%);--h2:hsl(' +
+          ((hue + 45) % 360) + ' 55% 34%)">' + escapeHtml(ch) + "</span>";
+        label = it.label || "未命名应用";
+        kindText = "应用";
+      } else {
+        iconHtml = '<span class="app-thumb" style="--h1:#6b7280;--h2:#374151">·</span>';
+        label = it.label || "占位符";
+        kindText = "占位";
+      }
+
+      row.innerHTML = '<span class="drag-handle" title="拖动排序">⠿</span>' + iconHtml +
+        '<span class="item-label">' + escapeHtml(label) + "</span>" +
+        '<span class="item-kind">' + kindText + "</span>";
+
+      row.addEventListener("click", function () { selectUid(it.uid); });
+      row.addEventListener("dragstart", function (e) {
+        dragIndex = idx;
+        e.dataTransfer.effectAllowed = "move";
+        try { e.dataTransfer.setData("text/plain", String(idx)); } catch (_) {}
+        row.classList.add("dragging");
+      });
+      row.addEventListener("dragend", function () {
+        dragIndex = null;
+        renderList();
+      });
+      row.addEventListener("dragover", function (e) {
+        if (dragIndex === null || dragIndex === idx) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        var rect = row.getBoundingClientRect();
+        var after = e.clientY > rect.top + rect.height / 2;
+        row.classList.toggle("drop-after", after);
+        row.classList.toggle("drop-before", !after);
+      });
+      row.addEventListener("dragleave", function () {
+        row.classList.remove("drop-before", "drop-after");
+      });
+      row.addEventListener("drop", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (dragIndex === null || dragIndex === idx) return;
+        var rect = row.getBoundingClientRect();
+        var after = e.clientY > rect.top + rect.height / 2;
+        var target = items[idx];
+        var moved = items.splice(dragIndex, 1)[0];
+        var pos = items.indexOf(target) + (after ? 1 : 0);
+        items.splice(pos, 0, moved);
+        dragIndex = null;
+        setDirty(true);
+        renderList();
+        updateActivePreset();
+      });
+      list.appendChild(row);
+    });
+  }
+
+  function selectUid(uid) {
+    if (selectedUid === uid) return;
+    selectedUid = uid;
+    syncEditor();
+    renderList();
+    updateActivePreset();
+    schedulePreview();
+  }
+
+  function syncEditor() {
+    var sep = isSepSelected();
+    $("editor").classList.toggle("disabled", !sep);
+    $("editorBody").hidden = !sep;
+    $("editorEmpty").hidden = sep;
+    $("deleteBtn").disabled = !sep;
+    $("duplicateBtn").disabled = !sep;
+    $("syncAllBtn").disabled = !(sep && items.filter(function (it) { return it.kind === "separator"; }).length >= 2);
+    if (!sep) return;
+
+    var st = selectedItem().style;
+    $("topColor").value = st.top;
+    $("topHex").value = st.top.toUpperCase();
+    $("bottomColor").value = st.bottom;
+    $("bottomHex").value = st.bottom.toUpperCase();
+
+    $("widthRange").value = st.width;
+    $("widthVal").textContent = Number(st.width).toFixed(1) + " pt";
+    $("heightRange").value = Math.round(st.height * 100);
+    $("heightVal").textContent = Math.round(st.height * 100) + "%";
+    $("radiusRange").value = Math.round(st.radius * 100);
+    $("radiusVal").textContent = Math.round(st.radius * 100) + "%";
+    $("glowRange").value = st.glow;
+    $("glowVal").textContent = Number(st.glow).toFixed(1) + " pt";
+    $("opacityRange").value = Math.round(st.opacity * 100);
+    $("opacityVal").textContent = Math.round(st.opacity * 100) + "%";
+    $("spacingRange").value = st.spacing || 0;
+    $("spacingVal").textContent = spacingLabel(st.spacing || 0);
+
+    ["widthRange", "heightRange", "radiusRange", "glowRange", "opacityRange", "spacingRange"].forEach(function (id) {
+      updateRangeFill($(id));
+    });
+    updatePreviewLayout(st);
+  }
+
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(updatePreview, 45);
+  }
+
+  function fitDockMock() {
+    var stage = document.querySelector(".stage");
+    var mock = document.querySelector(".dock-mock");
+    if (!stage || !mock) return;
+    var avail = stage.clientWidth - 32;
+    mock.style.transform = "none";
+    var w = mock.scrollWidth;
+    var scale = (avail > 0 && w > avail) ? Math.max(0.5, avail / w) : 1;
+    mock.style.transform = "scale(" + scale.toFixed(3) + ")";
+  }
+
+  function updatePreviewLayout(st) {
+    var spacing = Number((st && st.spacing) || 0);
+    var extra = spacing * 56; // mock 图标槽为 56px，0.5 格 = 28px/侧
+    $("previewLine").style.marginLeft = extra + "px";
+    $("previewLine").style.marginRight = extra + "px";
+    requestAnimationFrame(fitDockMock);
+  }
+
+  function updatePreview() {
+    var it = selectedItem();
+    var active = !!(it && it.kind === "separator");
+    var st = active ? it.style : (appState.default_style || {});
+    $("previewLine").style.opacity = active ? "1" : "0.32";
+    updatePreviewLayout(st);
+    var params = new URLSearchParams({
+      top: st.top, bottom: st.bottom,
+      width: String(st.width), height: String(st.height),
+      radius: String(st.radius), glow: String(st.glow),
+      opacity: String(st.opacity)
+    });
+    var url = "/api/preview?" + params.toString();
+    var seq = ++previewSeq;
+    var probe = new Image();
+    probe.onload = function () {
+      if (seq !== previewSeq) return;
+      $("previewLine").src = url;
+    };
+    probe.src = url;
+  }
+
+  function randomHex(n) {
+    var a = new Uint8Array(n);
+    crypto.getRandomValues(a);
+    var out = "";
+    for (var i = 0; i < a.length; i++) out += a[i].toString(16).padStart(2, "0");
+    return out;
+  }
+
+  function newSeparatorId() {
+    var id;
+    do { id = "sep-" + randomHex(4); } while (items.some(function (it) { return it.id === id; }));
+    return id;
+  }
+
+  function addSeparator() {
+    var style = normStyle(clone(appState.default_style));
+    var id = newSeparatorId();
+    var item = { kind: "separator", uid: "sep:" + id, id: id, label: "分隔符", style: style };
+    var at = selectedIndex();
+    if (at >= 0) items.splice(at + 1, 0, item); else items.push(item);
+    selectedUid = item.uid;
+    setDirty(true);
+    renderList();
+    syncEditor();
+    updateActivePreset();
+    schedulePreview();
+    toast("已新建分隔符，点「应用到 Dock」生效");
+  }
+
+  function duplicateSelected() {
+    var idx = selectedIndex();
+    if (idx < 0) return;
+    var src = items[idx];
+    if (!src || src.kind !== "separator") return;
+    var id = newSeparatorId();
+    var item = {
+      kind: "separator",
+      uid: "sep:" + id,
+      id: id,
+      label: "分隔符",
+      style: normStyle(clone(src.style))
+    };
+    items.splice(idx + 1, 0, item);
+    selectedUid = item.uid;
+    setDirty(true);
+    renderList();
+    syncEditor();
+    updateActivePreset();
+    schedulePreview();
+    toast("已复制分隔符，点「应用到 Dock」生效");
+  }
+
+  function deleteSelected() {
+    var idx = selectedIndex();
+    if (idx < 0 || items[idx].kind !== "separator") return;
+    items.splice(idx, 1);
+    var next = null;
+    for (var i = idx; i < items.length; i++) {
+      if (items[i].kind === "separator") { next = items[i]; break; }
+    }
+    if (!next) {
+      for (var j = idx - 1; j >= 0; j--) {
+        if (items[j].kind === "separator") { next = items[j]; break; }
+      }
+    }
+    if (next) selectedUid = next.uid;
+    else if (items.length) selectedUid = items[Math.min(idx, items.length - 1)].uid;
+    else selectedUid = null;
+    setDirty(true);
+    renderList();
+    syncEditor();
+    updateActivePreset();
+    schedulePreview();
+    toast("已移除分隔符，点「应用到 Dock」生效");
+  }
+
+  function syncStyleToAll() {
+    var sel = selectedItem();
+    if (!sel || sel.kind !== "separator") return;
+    var count = 0;
+    items.forEach(function (it) {
+      if (it.kind === "separator") {
+        it.style = normStyle(clone(sel.style));
+        count++;
+      }
+    });
+    if (count < 2) return;
+    setDirty(true);
+    renderList();
+    syncEditor();
+    updateActivePreset();
+    schedulePreview();
+    toast("已把当前样式套用到 " + count + " 条分隔符，点「应用到 Dock」生效");
+  }
+
+  function bindControls() {
+    $("topColor").addEventListener("input", function () {
+      var it = selectedItem();
+      if (!it || it.kind !== "separator") return;
+      var v = this.value.toUpperCase();
+      it.style.top = v;
+      $("topHex").value = v;
+      setDirty(true);
+      updateRowThumb(it);
+      updateActivePreset();
+      schedulePreview();
+    });
+    $("topHex").addEventListener("input", function () {
+      var it = selectedItem();
+      if (!it || it.kind !== "separator") return;
+      var v = this.value.trim();
+      if (!hexOk(v)) return;
+      v = v.toUpperCase();
+      it.style.top = v;
+      $("topColor").value = v;
+      setDirty(true);
+      updateRowThumb(it);
+      updateActivePreset();
+      schedulePreview();
+    });
+    $("topHex").addEventListener("blur", syncEditor);
+
+    $("bottomColor").addEventListener("input", function () {
+      var it = selectedItem();
+      if (!it || it.kind !== "separator") return;
+      var v = this.value.toUpperCase();
+      it.style.bottom = v;
+      $("bottomHex").value = v;
+      setDirty(true);
+      updateRowThumb(it);
+      updateActivePreset();
+      schedulePreview();
+    });
+    $("bottomHex").addEventListener("input", function () {
+      var it = selectedItem();
+      if (!it || it.kind !== "separator") return;
+      var v = this.value.trim();
+      if (!hexOk(v)) return;
+      v = v.toUpperCase();
+      it.style.bottom = v;
+      $("bottomColor").value = v;
+      setDirty(true);
+      updateRowThumb(it);
+      updateActivePreset();
+      schedulePreview();
+    });
+    $("bottomHex").addEventListener("blur", syncEditor);
+
+    function bindRange(id, valId, applyFn, fmt) {
+      var el = $(id), out = $(valId);
+      el.addEventListener("input", function () {
+        var it = selectedItem();
+        if (!it || it.kind !== "separator") return;
+        var v = parseFloat(el.value);
+        applyFn(it.style, v);
+        setDirty(true);
+        out.textContent = fmt(v);
+        updateRangeFill(el);
+        updateRowThumb(it);
+        updateActivePreset();
+        schedulePreview();
+      });
+    }
+    bindRange("widthRange", "widthVal", function (s, v) { s.width = v; }, function (v) { return v.toFixed(1) + " pt"; });
+    bindRange("heightRange", "heightVal", function (s, v) { s.height = v / 100; }, function (v) { return Math.round(v) + "%"; });
+    bindRange("radiusRange", "radiusVal", function (s, v) { s.radius = v / 100; }, function (v) { return Math.round(v) + "%"; });
+    bindRange("glowRange", "glowVal", function (s, v) { s.glow = v; }, function (v) { return Number(v).toFixed(1) + " pt"; });
+    bindRange("opacityRange", "opacityVal", function (s, v) { s.opacity = v / 100; }, function (v) { return Math.round(v) + "%"; });
+    bindRange("spacingRange", "spacingVal", function (s, v) { s.spacing = v; }, function (v) { return spacingLabel(v); });
+
+    $("addBtn").addEventListener("click", addSeparator);
+    $("duplicateBtn").addEventListener("click", duplicateSelected);
+    $("deleteBtn").addEventListener("click", deleteSelected);
+    $("syncAllBtn").addEventListener("click", syncStyleToAll);
+    $("applyBtn").addEventListener("click", applyConfig);
+    $("stopServiceBtn").addEventListener("click", stopService);
+    $("stoppedOkBtn").addEventListener("click", function () {
+      $("stoppedOverlay").classList.remove("show");
+    });
+    document.addEventListener("keydown", function (e) {
+      if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === "s") {
+        e.preventDefault();
+        applyConfig();
+      }
+    });
+  }
+
+  function applyServerState(data) {
+    appState = data;
+    items = data.items || [];
+    setDirty(false);
+    $("applyNote").textContent = "应用时会自动备份并重启 Dock";
+    if (!selectedUid || !items.some(function (it) { return it.uid === selectedUid; })) {
+      var sep = items.find(function (it) { return it.kind === "separator"; });
+      selectedUid = sep ? sep.uid : (items[0] ? items[0].uid : null);
+    }
+    renderPresets();
+    renderList();
+    syncEditor();
+    updateActivePreset();
+    schedulePreview();
+  }
+
+  function loadInitial() {
+    setStatus("busy", "正在读取 Dock 配置…");
+    fetch("/api/state", { cache: "no-store" }).then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.json();
+    }).then(function (data) {
+      applyServerState(data);
+      setStatus("ok", "Dock 已连接");
+    }).catch(function (err) {
+      setStatus("err", "无法连接后端");
+      toast("读取 Dock 配置失败：" + err.message, true);
+    });
+  }
+
+  function refreshStateQuietly() {
+    if (applying || dirty || refreshing) return;
+    refreshing = true;
+    fetch("/api/state", { cache: "no-store" }).then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return resp.json();
+    }).then(function (data) {
+      if (applying || dirty) return;
+      var keep = selectedUid;
+      appState = data;
+      items = data.items || [];
+      if (keep && items.some(function (it) { return it.uid === keep; })) {
+        selectedUid = keep;
+      } else {
+        var sep = items.find(function (it) { return it.kind === "separator"; });
+        selectedUid = sep ? sep.uid : (items[0] ? items[0].uid : null);
+      }
+      renderList();
+      syncEditor();
+      updateActivePreset();
+      schedulePreview();
+      $("applyNote").textContent = "应用时会自动备份并重启 Dock";
+    }).catch(function () {
+      // silent refresh failure; keep current UI state
+    }).finally(function () { refreshing = false; });
+  }
+
+  function stopService() {
+    if (applying) return;
+    if (dirty && !window.confirm("有未应用的修改，停止服务后这些修改不会生效（Dock 分隔线不受影响）。确定停止吗？")) {
+      return;
+    }
+    var btn = $("stopServiceBtn");
+    btn.disabled = true;
+    btn.textContent = "正在停止…";
+    fetch("/api/shutdown", { method: "POST" }).then(function (resp) {
+      return resp.json().then(function (data) {
+        if (!resp.ok) throw new Error(data && data.error ? data.error : "停止失败");
+        return data;
+      });
+    }).then(function () {
+      applying = false;
+      dirty = false;
+      setStatus("err", "服务已停止");
+      document.body.classList.add("service-stopped");
+      $("stoppedOverlay").classList.add("show");
+      btn.textContent = "已停止";
+    }).catch(function (err) {
+      btn.disabled = false;
+      btn.textContent = "停止服务";
+      toast("停止服务失败：" + err.message, true);
+    });
+  }
+
+  function applyConfig() {
+    if (applying) return;
+    applying = true;
+    var btn = $("applyBtn");
+    var oldLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "正在应用并重启 Dock…";
+    setStatus("busy", "正在应用配置…");
+
+    var payload = {
+      items: items.map(function (it) {
+        if (it.kind === "separator") {
+          return { kind: "separator", uid: it.uid, id: it.id, style: it.style };
+        }
+        return { kind: it.kind, uid: it.uid };
+      })
+    };
+
+    fetch("/api/apply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (resp) {
+      return resp.json().then(function (data) { return { ok: resp.ok, data: data }; });
+    }).then(function (res) {
+      if (!res.ok) throw new Error(res.data && res.data.error ? res.data.error : "应用失败");
+      applyServerState(res.data);
+      $("applyNote").textContent = res.data.backup ? ("已应用 · 自动备份 " + res.data.backup) : "已应用到 Dock";
+      toast("已应用到 Dock");
+      setStatus("ok", "Dock 已连接");
+    }).catch(function (err) {
+      toast("应用失败：" + err.message, true);
+      setStatus("err", "应用失败");
+    }).finally(function () {
+      applying = false;
+      btn.disabled = false;
+      btn.textContent = oldLabel;
+    });
+  }
+
+  bindControls();
+  loadInitial();
+  window.addEventListener("focus", refreshStateQuietly);
+  window.addEventListener("resize", function () {
+    var it = selectedItem();
+    updatePreviewLayout((it && it.kind === "separator") ? it.style : (appState.default_style || {}));
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) refreshStateQuietly();
+  });
+})();
+</script>
+</body>
+</html>
