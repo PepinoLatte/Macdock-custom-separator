@@ -11,7 +11,7 @@
 ## 安装
 
 ```bash
-git clone https://github.com/PepinoLatte/Macdock自定义分隔符组件.git
+git clone https://github.com/PepinoLatte/Macdock-custom-separator.git
 cd Macdock自定义分隔符组件
 ./install.sh
 ```
